@@ -286,6 +286,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .auth-title{font-size:24px;font-weight:800;line-height:1.05;margin-bottom:10px}
 .auth-subtitle{font-size:12px;color:var(--text2);line-height:1.55;margin-bottom:16px}
 .auth-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.auth-context-note{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(34,197,94,0.16);background:rgba(34,197,94,0.07);font-size:12px;color:var(--text2)}
+.auth-context-note strong{color:var(--text);font-weight:700}
+.auth-link-row{display:flex;justify-content:flex-end;margin-top:-2px}
+.auth-link-btn{padding:0;border:none;background:none;color:var(--green);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer}
+.auth-link-btn:hover{color:#4ade80}
 .auth-error{min-height:0;color:var(--red);font-size:12px}
 .auth-status{min-height:0;font-size:11px;color:var(--text2)}
 .auth-status.success{color:var(--green)}
@@ -528,18 +533,21 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 
       <div class="auth-overlay open" id="auth-overlay">
     <div class="auth-panel">
-      <div class="auth-title">Sign in</div>
-      <div class="auth-subtitle">Use your email and password. If it&apos;s your first time here, create an account below.</div>
+      <div class="auth-title" id="auth-title">Sign in</div>
+      <div class="auth-subtitle" id="auth-subtitle">Use your email and password. If it&apos;s your first time here, create an account below.</div>
       <form id="auth-form" class="auth-form">
-        <div class="input-row"><label for="auth-email">Email</label><input type="email" id="auth-email" placeholder="you@domain.com" autocomplete="email" inputmode="email"></div>
-        <div class="input-row"><label for="auth-password">Password</label><input type="password" id="auth-password" placeholder="At least 6 characters" autocomplete="current-password"></div>
+        <div class="auth-context-note" id="auth-context-note" hidden></div>
+        <div class="input-row" id="auth-email-row"><label for="auth-email">Email</label><input type="email" id="auth-email" placeholder="you@domain.com" autocomplete="email" inputmode="email"></div>
+        <div class="input-row" id="auth-password-row"><label for="auth-password" id="auth-password-label">Password</label><input type="password" id="auth-password" placeholder="At least 6 characters" autocomplete="current-password"></div>
+        <div class="auth-link-row" id="auth-forgot-row"><button class="auth-link-btn" id="auth-forgot-btn" type="button">Forgot password?</button></div>
+        <div class="input-row" id="auth-password-confirm-row" hidden><label for="auth-password-confirm">Confirm new password</label><input type="password" id="auth-password-confirm" placeholder="Repeat your new password" autocomplete="new-password"></div>
         <div class="auth-actions">
           <button class="btn btn-primary" id="auth-signin-btn" type="submit">Sign in</button>
           <button class="btn" id="auth-signup-btn" type="button">Create account</button>
         </div>
         <div id="auth-loading" class="auth-status"></div>
         <div id="auth-error" class="auth-error"></div>
-        <div class="auth-inline-note">Use the same account on another device to sync your data there too.</div>
+        <div class="auth-inline-note" id="auth-inline-note">Use the same account on another device to sync your data there too.</div>
       </form>
     </div>
   </div>
@@ -571,6 +579,58 @@ const supabaseClient = SUPABASE_READY ? window.supabase.createClient(SUPABASE_UR
 
 let currentUser = null;
 let remoteSaveTimeout = null;
+const AUTH_MODES = {
+  SIGNIN: 'signin',
+  RECOVER: 'recover',
+  RESET: 'reset'
+};
+const RESET_FLOW_KEY = 'loggd_reset_flow';
+let authMode = AUTH_MODES.SIGNIN;
+
+const AUTH_PANEL_COPY = {
+  [AUTH_MODES.SIGNIN]: {
+    title: 'Sign in',
+    subtitle: 'Use your email and password. If it\'s your first time here, create an account below.',
+    primary: 'Sign in',
+    secondary: 'Create account',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'At least 6 characters',
+    passwordAutocomplete: 'current-password',
+    inlineNote: 'Use the same account on another device to sync your data there too.',
+    showEmail: true,
+    showPassword: true,
+    showForgot: true,
+    showConfirm: false
+  },
+  [AUTH_MODES.RECOVER]: {
+    title: 'Reset password',
+    subtitle: 'Enter your email and we\'ll send a reset link.',
+    primary: 'Send reset link',
+    secondary: 'Back to sign in',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'At least 6 characters',
+    passwordAutocomplete: 'current-password',
+    inlineNote: 'Open the reset email, tap the link, then come back here to choose a new password.',
+    showEmail: true,
+    showPassword: false,
+    showForgot: false,
+    showConfirm: false
+  },
+  [AUTH_MODES.RESET]: {
+    title: 'Set a new password',
+    subtitle: 'Choose a new password to finish recovering your account.',
+    primary: 'Update password',
+    secondary: 'Cancel',
+    passwordLabel: 'New password',
+    passwordPlaceholder: 'At least 6 characters',
+    passwordAutocomplete: 'new-password',
+    inlineNote: 'Once it saves, you\'ll stay signed in on this device.',
+    showEmail: false,
+    showPassword: true,
+    showForgot: false,
+    showConfirm: true
+  }
+};
 
 function defaults() {
   return { habits:[], tasks:[], goals:[], checkins:[], activity:{}, xp:0, focusMin:0, streak:0, lastActive:null };
@@ -680,46 +740,150 @@ function setAuthError(msg='') {
 function clearAuthFields({ keepEmail=false } = {}) {
   const emailInput = document.getElementById('auth-email');
   const passwordInput = document.getElementById('auth-password');
+  const confirmInput = document.getElementById('auth-password-confirm');
   if(emailInput && !keepEmail) emailInput.value = '';
   if(passwordInput) passwordInput.value = '';
+  if(confirmInput) confirmInput.value = '';
 }
-function getAuthFormValues() {
+function getAuthEmailValue() {
   const emailInput = document.getElementById('auth-email');
-  const passwordInput = document.getElementById('auth-password');
-  if(!emailInput || !passwordInput) return null;
+  if(!emailInput) return null;
   if(typeof emailInput.reportValidity === 'function' && !emailInput.reportValidity()) {
     setAuthError('Enter a valid email address');
     return null;
   }
   const email = emailInput.value.trim().toLowerCase();
-  const password = passwordInput.value;
   if(!email) {
     setAuthError('Enter a valid email address');
     return null;
   }
+  return email;
+}
+function getAuthFormValues() {
+  const email = getAuthEmailValue();
+  const passwordInput = document.getElementById('auth-password');
+  if(!email || !passwordInput) return null;
+  const password = passwordInput.value;
   if(password.length < 6) {
     setAuthError('Use a password with at least 6 characters');
     return null;
   }
   return { email, password };
 }
+function getPasswordResetValue() {
+  const passwordInput = document.getElementById('auth-password');
+  const confirmInput = document.getElementById('auth-password-confirm');
+  if(!passwordInput || !confirmInput) return null;
+  const password = passwordInput.value;
+  const confirm = confirmInput.value;
+  if(password.length < 6) {
+    setAuthError('Use a password with at least 6 characters');
+    return null;
+  }
+  if(password !== confirm) {
+    setAuthError('Your new passwords do not match.');
+    return null;
+  }
+  return password;
+}
 function explainAuthError(message='') {
   if(/invalid login credentials/i.test(message)) return 'That email or password is incorrect.';
   if(/user already registered/i.test(message)) return 'That email already has an account. Use Sign in instead.';
   if(/password should be at least/i.test(message)) return 'Use a password with at least 6 characters.';
   if(/email not confirmed/i.test(message)) return 'Email confirmation is still enabled in Supabase. Turn it off before using this flow.';
+  if(/same password/i.test(message)) return 'Choose a password you have not used before.';
+  if(/rate limit/i.test(message)) return 'Too many email requests were made. Please wait a bit and try again.';
   return message || 'Something went wrong. Please try again.';
+}
+function getResetFlowState() {
+  try {
+    return JSON.parse(sessionStorage.getItem(RESET_FLOW_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+function setResetFlowState(email='') {
+  try {
+    sessionStorage.setItem(RESET_FLOW_KEY, JSON.stringify({ email }));
+  } catch {}
+}
+function clearResetFlowState() {
+  try {
+    sessionStorage.removeItem(RESET_FLOW_KEY);
+  } catch {}
+}
+function isPasswordRecoveryUrl() {
+  return /(^|[?#&])type=recovery(?:[&#]|$)/.test(window.location.href);
+}
+function stripAuthParamsFromUrl() {
+  const url = new URL(window.location.href);
+  const authParams = ['code', 'token_hash', 'type', 'access_token', 'refresh_token', 'expires_at', 'expires_in'];
+  const hadAuthHash = authParams.some(param => url.hash.includes(param));
+  const hadAuthQuery = authParams.some(param => url.searchParams.has(param));
+  if(!hadAuthHash && !hadAuthQuery) return;
+  authParams.forEach(param => url.searchParams.delete(param));
+  url.hash = '';
+  const next = url.pathname + (url.search ? url.search : '');
+  window.history.replaceState({}, document.title, next);
+}
+function getResetRedirectUrl() {
+  return new URL('./', window.location.href).toString();
+}
+function focusAuthField() {
+  const targetId = authMode === AUTH_MODES.RESET ? 'auth-password' : 'auth-email';
+  document.getElementById(targetId)?.focus();
+}
+function setAuthMode(mode, { email='' } = {}) {
+  authMode = mode;
+  const copy = AUTH_PANEL_COPY[mode] || AUTH_PANEL_COPY[AUTH_MODES.SIGNIN];
+  const emailRow = document.getElementById('auth-email-row');
+  const passwordRow = document.getElementById('auth-password-row');
+  const forgotRow = document.getElementById('auth-forgot-row');
+  const confirmRow = document.getElementById('auth-password-confirm-row');
+  const title = document.getElementById('auth-title');
+  const subtitle = document.getElementById('auth-subtitle');
+  const inlineNote = document.getElementById('auth-inline-note');
+  const passwordLabel = document.getElementById('auth-password-label');
+  const passwordInput = document.getElementById('auth-password');
+  const contextNote = document.getElementById('auth-context-note');
+  const emailInput = document.getElementById('auth-email');
+  const noteEmail = email || emailInput?.value?.trim().toLowerCase() || getResetFlowState()?.email || '';
+
+  if(title) title.textContent = copy.title;
+  if(subtitle) subtitle.textContent = copy.subtitle;
+  if(inlineNote) inlineNote.textContent = copy.inlineNote;
+  if(passwordLabel) passwordLabel.textContent = copy.passwordLabel;
+  if(passwordInput) {
+    passwordInput.placeholder = copy.passwordPlaceholder;
+    passwordInput.autocomplete = copy.passwordAutocomplete;
+  }
+  if(emailInput && email) emailInput.value = email.toLowerCase();
+  if(emailRow) emailRow.hidden = !copy.showEmail;
+  if(passwordRow) passwordRow.hidden = !copy.showPassword;
+  if(forgotRow) forgotRow.hidden = !copy.showForgot;
+  if(confirmRow) confirmRow.hidden = !copy.showConfirm;
+  if(contextNote) {
+    if(mode === AUTH_MODES.RESET && noteEmail) {
+      contextNote.hidden = false;
+      contextNote.innerHTML = `<strong>Resetting</strong> ${noteEmail}`;
+    } else {
+      contextNote.hidden = true;
+      contextNote.textContent = '';
+    }
+  }
+  refreshAuthButtons();
 }
 function refreshAuthButtons() {
   const signInBtn = document.getElementById('auth-signin-btn');
   const signUpBtn = document.getElementById('auth-signup-btn');
+  const copy = AUTH_PANEL_COPY[authMode] || AUTH_PANEL_COPY[AUTH_MODES.SIGNIN];
   if(signInBtn) {
     signInBtn.disabled = false;
-    signInBtn.textContent = 'Sign in';
+    signInBtn.textContent = copy.primary;
   }
   if(signUpBtn) {
     signUpBtn.disabled = false;
-    signUpBtn.textContent = 'Create account';
+    signUpBtn.textContent = copy.secondary;
   }
 }
 function setAuthBusy(isBusy) {
@@ -728,11 +892,15 @@ function setAuthBusy(isBusy) {
   if(typeof isBusy === 'string') {
     if(signInBtn) {
       signInBtn.disabled = true;
-      signInBtn.textContent = isBusy === 'signin' ? 'Signing in...' : 'Sign in';
+      signInBtn.textContent = isBusy === 'signin' ? 'Signing in...' :
+        isBusy === 'signup' ? 'Creating account...' :
+        isBusy === 'recover' ? 'Sending reset link...' :
+        isBusy === 'reset' ? 'Updating password...' :
+        (AUTH_PANEL_COPY[authMode] || AUTH_PANEL_COPY[AUTH_MODES.SIGNIN]).primary;
     }
     if(signUpBtn) {
       signUpBtn.disabled = true;
-      signUpBtn.textContent = isBusy === 'signup' ? 'Creating account...' : 'Create account';
+      signUpBtn.textContent = (AUTH_PANEL_COPY[authMode] || AUTH_PANEL_COPY[AUTH_MODES.SIGNIN]).secondary;
     }
     return;
   }
@@ -768,22 +936,39 @@ function showAuthOverlay() {
   document.getElementById('auth-overlay').classList.add('open');
   setTimeout(() => {
     refreshAuthButtons();
-    document.getElementById('auth-email')?.focus();
+    focusAuthField();
   }, 0);
 }
 function hideAuthOverlay() {
   document.getElementById('auth-overlay').classList.remove('open');
 }
+function openPasswordResetView(email='') {
+  currentUser = null;
+  closeAccountMenu();
+  clearAuthFields({ keepEmail: true });
+  setResetFlowState(email || document.getElementById('auth-email')?.value || '');
+  setAuthMode(AUTH_MODES.RESET, { email });
+  updateAuthButton();
+  stripAuthParamsFromUrl();
+  showAuthOverlay();
+}
 function bindAuthPanelActions() {
   const authForm = document.getElementById('auth-form');
   const signUpBtn = document.getElementById('auth-signup-btn');
+  const forgotBtn = document.getElementById('auth-forgot-btn');
   authForm?.addEventListener('submit', (event) => {
     event.preventDefault();
-    signInWithPasswordAuth();
+    handlePrimaryAuthAction();
   });
   signUpBtn?.addEventListener('click', (event) => {
     event.preventDefault();
-    signUpWithPasswordAuth();
+    handleSecondaryAuthAction();
+  });
+  forgotBtn?.addEventListener('click', (event) => {
+    event.preventDefault();
+    setAuthMode(AUTH_MODES.RECOVER, { email: document.getElementById('auth-email')?.value });
+    clearAuthFields({ keepEmail: true });
+    showAuthOverlay();
   });
 }
 function updateAuthButton() {
@@ -820,11 +1005,47 @@ function handleAuthButton() {
     return;
   }
   if(currentUser) signOut();
-  else showAuthOverlay();
+  else {
+    setAuthMode(AUTH_MODES.SIGNIN);
+    showAuthOverlay();
+  }
+}
+async function handlePrimaryAuthAction() {
+  if(authMode === AUTH_MODES.RECOVER) {
+    await sendPasswordResetLink();
+    return;
+  }
+  if(authMode === AUTH_MODES.RESET) {
+    await completePasswordReset();
+    return;
+  }
+  await signInWithPasswordAuth();
+}
+async function handleSecondaryAuthAction() {
+  if(authMode === AUTH_MODES.RECOVER) {
+    setAuthMode(AUTH_MODES.SIGNIN, { email: document.getElementById('auth-email')?.value });
+    clearAuthFields({ keepEmail: true });
+    showAuthOverlay();
+    return;
+  }
+  if(authMode === AUTH_MODES.RESET) {
+    clearResetFlowState();
+    await supabaseClient?.auth.signOut();
+    currentUser = null;
+    S = defaults();
+    updateAuthButton();
+    clearAuthFields();
+    setAuthMode(AUTH_MODES.SIGNIN);
+    showAuthOverlay();
+    renderAll();
+    return;
+  }
+  await signUpWithPasswordAuth();
 }
 async function initSignedInUser(user) {
   if(!user?.id) return;
   currentUser = user;
+  clearResetFlowState();
   setAuthBusy(false);
   closeAccountMenu();
   hideAuthOverlay();
@@ -853,6 +1074,25 @@ async function initSignedInUser(user) {
   renderAll();
   hideAuthOverlay();
 }
+async function sendPasswordResetLink() {
+  if(!supabaseClient) return;
+  const email = getAuthEmailValue();
+  if(!email) return;
+  setAuthError('');
+  setAuthBusy('recover');
+  setAuthLoading('Sending your reset email...');
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+    redirectTo: getResetRedirectUrl()
+  });
+  setAuthBusy(false);
+  if(error) {
+    setAuthLoading('');
+    setAuthError(explainAuthError(error.message));
+    return;
+  }
+  setAuthLoading('If that account exists, a reset link is on its way.', 'success');
+  showToast('Reset email sent', 'success');
+}
 async function signInWithPasswordAuth() {
   if(!supabaseClient) return;
   const credentials = getAuthFormValues();
@@ -867,7 +1107,7 @@ async function signInWithPasswordAuth() {
     setAuthError(explainAuthError(error.message));
     return;
   }
-  if(data?.user) await initSignedInUser(data.user);
+  if(data?.user || data?.session?.user) await initSignedInUser(data.user || data.session.user);
   setAuthLoading('Signed in.', 'success');
   showToast('Signed in', 'success');
 }
@@ -886,7 +1126,7 @@ async function signUpWithPasswordAuth() {
     return;
   }
   if(data?.session?.user) {
-    await initSignedInUser(data.user);
+    await initSignedInUser(data.user || data.session.user);
     setAuthLoading('Account created. Signing you in...', 'success');
     showToast('Account created', 'success');
     return;
@@ -894,35 +1134,71 @@ async function signUpWithPasswordAuth() {
   setAuthLoading('Account created. Sign in with your new password.', 'success');
   showToast('Account created', 'success');
 }
+async function completePasswordReset() {
+  if(!supabaseClient) return;
+  const password = getPasswordResetValue();
+  if(!password) return;
+  setAuthError('');
+  setAuthBusy('reset');
+  setAuthLoading('Updating your password...');
+  const { data, error } = await supabaseClient.auth.updateUser({ password });
+  setAuthBusy(false);
+  if(error) {
+    setAuthLoading('');
+    setAuthError(explainAuthError(error.message));
+    return;
+  }
+  clearResetFlowState();
+  clearAuthFields();
+  stripAuthParamsFromUrl();
+  setAuthMode(AUTH_MODES.SIGNIN);
+  if(data?.user) await initSignedInUser(data.user);
+  showToast('Password updated', 'success');
+}
 async function bootstrapAuthSession() {
   if(!supabaseClient) {
     hideAuthOverlay();
     updateAuthButton();
     return;
   }
+  const recoveryLink = isPasswordRecoveryUrl();
+  const resetFlowState = getResetFlowState();
   const { data: { session }, error } = await supabaseClient.auth.getSession();
   if(error) console.warn('Session check failed:', error);
   const { data: { subscription } } = supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if(event === 'PASSWORD_RECOVERY') {
+      openPasswordResetView(session?.user?.email || resetFlowState?.email || '');
+      return;
+    }
+    if(getResetFlowState() && session?.user) {
+      openPasswordResetView(session.user.email || getResetFlowState()?.email || '');
+      return;
+    }
     if(session?.user) {
       await initSignedInUser(session.user);
       hideAuthOverlay();
       return;
     }
     if(event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+      clearResetFlowState();
       currentUser = null;
       S = defaults();
       updateAuthButton();
       clearAuthFields();
+      setAuthMode(AUTH_MODES.SIGNIN);
       showAuthOverlay();
       renderAll();
     }
   });
-  if(session?.user) {
+  if((recoveryLink || resetFlowState) && session?.user) {
+    openPasswordResetView(session.user.email || resetFlowState?.email || '');
+  } else if(session?.user) {
     await initSignedInUser(session.user);
   } else {
     currentUser = null;
     S = defaults();
     clearAuthFields();
+    setAuthMode(AUTH_MODES.SIGNIN);
     updateAuthButton();
     showAuthOverlay();
     renderAll();
@@ -931,20 +1207,24 @@ async function bootstrapAuthSession() {
 }
 async function signOut() {
   if(!supabaseClient) {
+    clearResetFlowState();
     currentUser = null;
     S = defaults();
     updateAuthButton();
     clearAuthFields();
+    setAuthMode(AUTH_MODES.SIGNIN);
     showAuthOverlay();
     renderAll();
     return;
   }
   await supabaseClient.auth.signOut();
+  clearResetFlowState();
   currentUser = null;
   closeAccountMenu();
   S = defaults();
   updateAuthButton();
   clearAuthFields();
+  setAuthMode(AUTH_MODES.SIGNIN);
   showAuthOverlay();
   renderAll();
   showToast('Signed out.');

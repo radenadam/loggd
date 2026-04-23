@@ -1,4 +1,4 @@
-const CACHE = 'loggd-v4';
+const CACHE = 'loggd-v5';
 const APP_BASE = new URL('./', self.location).href;
 const ASSETS = [
   APP_BASE,
