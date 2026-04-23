@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Loggd">
+  <meta name="theme-color" content="#0d1117">
+  <title>Loggd</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0d1117;--bg2:#161b25;--bg3:#1c2333;--bg4:#222d42;
+  --text:#e6edf3;--text2:#8b949e;--text3:#484f58;
+  --green:#22c55e;--green2:#16a34a;--green3:rgba(34,197,94,0.15);
+  --blue:#3b82f6;--orange:#f97316;--purple:#a855f7;--red:#ef4444;--teal:#14b8a6;--amber:#f59e0b;
+  --border:rgba(255,255,255,0.07);
+  --font:'Syne',system-ui,sans-serif;--mono:'DM Mono',monospace;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+a{color:inherit;text-decoration:none}
+[hidden]{display:none !important}
+
+/* Layout */
+#app{display:flex;flex-direction:column;height:100dvh;max-width:430px;margin:0 auto;position:relative}
+.screen{display:none;flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 16px calc(72px + var(--safe-bot));padding-top:calc(var(--safe-top) + 16px)}
+.screen.active{display:block}
+
+.dash-topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;padding-top:2px}
+.dash-heading{min-width:0}
+
+/* Scrollbar */
+.screen::-webkit-scrollbar{width:3px}
+.screen::-webkit-scrollbar-track{background:transparent}
+.screen::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+
+/* Nav */
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(13,17,23,0.92);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;padding-bottom:var(--safe-bot);z-index:100}
+.nav-btn{flex:1;padding:10px 4px 8px;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--text3);font-family:var(--font);font-size:10px;font-weight:600;letter-spacing:0.04em;transition:color 0.2s}
+.nav-btn.active{color:var(--green)}
+.nav-btn svg{width:22px;height:22px;stroke-width:1.8}
+
+/* Typography */
+.pg-title{font-size:24px;font-weight:800;margin-bottom:2px}
+.pg-sub{font-size:12px;color:var(--text2);margin-bottom:18px}
+.section-label{font-size:10px;font-weight:700;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin:20px 0 10px}
+
+/* Cards */
+.card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px}
+.card+.card{margin-top:10px}
+
+/* Buttons */
+.btn{background:none;border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:var(--font);font-size:13px;font-weight:600;padding:8px 14px;cursor:pointer;transition:all 0.15s}
+.btn:hover{background:var(--bg3)}
+.btn:disabled{opacity:0.6;cursor:not-allowed;background:var(--bg3)}
+.btn-primary{background:var(--green);border-color:var(--green);color:#000}
+.btn-primary:hover{background:var(--green2);border-color:var(--green2)}
+.btn-danger{color:var(--red);border-color:transparent}
+.btn-danger:hover{background:rgba(239,68,68,0.1)}
+
+/* Input */
+input[type=text],input[type=number],input[type=email],input[type=password],textarea,select{
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);font-family:var(--font);font-size:14px;padding:10px 12px;
+  width:100%;outline:none;transition:border-color 0.2s;-webkit-appearance:none
+}
+input:focus,textarea:focus,select:focus{border-color:var(--green)}
+textarea{resize:none;height:80px;line-height:1.5}
+select option{background:var(--bg2)}
+.input-row{margin-bottom:12px}
+.input-row label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.06em}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border-radius:20px 20px 0 0;border-top:1px solid var(--border);padding:20px 20px calc(20px + var(--safe-bot));width:100%;max-width:430px;max-height:90vh;overflow-y:auto;animation:slideUp 0.3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:36px;height:4px;background:var(--bg4);border-radius:2px;margin:0 auto 16px}
+.modal-title{font-size:18px;font-weight:700;margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+.modal-actions .btn{flex:1;text-align:center;padding:11px}
+
+/* Toast */
+.toast{position:fixed;top:calc(var(--safe-top) + 12px);left:50%;transform:translateX(-50%) translateY(-80px);background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:10px 16px;font-size:13px;font-weight:600;z-index:300;transition:transform 0.3s ease;white-space:nowrap;color:var(--text)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.success{border-color:var(--green);color:var(--green)}
+.toast.badge-toast{background:var(--amber);border-color:var(--amber);color:#000}
+
+/* ===== DASHBOARD ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.stat-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:4px}
+.stat-num{font-size:28px;font-weight:800;line-height:1}
+.stat-label{font-size:11px;color:var(--text2);font-weight:500}
+.stat-num.green{color:var(--green)}
+.stat-num.blue{color:var(--blue)}
+.stat-num.purple{color:var(--purple)}
+.stat-num.orange{color:var(--orange)}
+
+.dash-habits-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.dash-section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.dash-section-title{font-size:10px;font-weight:700;color:var(--text2);letter-spacing:0.1em;text-transform:uppercase}
+.dash-section-count{font-size:12px;font-weight:700;color:var(--green)}
+
+.dash-habit-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.dash-habit-row:last-child{border-bottom:none;padding-bottom:0}
+.habit-check{width:24px;height:24px;border-radius:7px;border:1.5px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s}
+.habit-check.done{border:none}
+.habit-check svg{width:13px;height:13px;stroke:white;stroke-width:2.5;opacity:0}
+.habit-check.done svg{opacity:1}
+.dash-habit-name{flex:1;font-size:14px;font-weight:500}
+.dash-habit-name.done-text{text-decoration:line-through;color:var(--text3)}
+.streak-badge{font-size:11px;font-weight:700;color:var(--orange);font-family:var(--mono)}
+
+.dash-tasks-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.dash-task-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.dash-task-row:last-child{border-bottom:none;padding-bottom:0}
+.task-circle{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);background:none;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.task-circle.done{background:var(--green);border-color:var(--green)}
+.task-circle svg{width:11px;height:11px;stroke:white;stroke-width:2.5;opacity:0}
+.task-circle.done svg{opacity:1}
+.dash-task-name{flex:1;font-size:13px;font-weight:500}
+.dash-task-name.done{text-decoration:line-through;color:var(--text3)}
+.priority-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+.dash-goals-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.dash-goal-row{padding:8px 0;border-bottom:1px solid var(--border)}
+.dash-goal-row:last-child{border-bottom:none;padding-bottom:0}
+.dash-goal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.dash-goal-name{font-size:13px;font-weight:600}
+.dash-goal-val{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.mini-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.mini-fill{height:100%;border-radius:2px;transition:width 0.5s}
+
+/* Activity heatmap */
+.activity-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.activity-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.activity-title{font-size:14px;font-weight:700}
+.activity-year{font-size:11px;font-weight:700;color:var(--text3)}
+.activity-count{font-size:11px;font-weight:700;color:var(--green)}
+.heatmap-months{display:flex;justify-content:space-between;margin:8px 0 4px;padding:0 2px}
+.heatmap-months span{font-size:9px;color:var(--text3);font-family:var(--mono)}
+.heatmap-grid{display:grid;gap:2px}
+.hm-cell{width:100%;aspect-ratio:1;border-radius:2px;background:var(--bg3)}
+.hm-cell.l1{background:rgba(34,197,94,0.25)}
+.hm-cell.l2{background:rgba(34,197,94,0.5)}
+.hm-cell.l3{background:rgba(34,197,94,0.75)}
+.hm-cell.l4{background:#22c55e}
+.hm-legend{display:flex;align-items:center;gap:5px;margin-top:8px}
+.hm-legend span{font-size:10px;color:var(--text3)}
+.hm-legend-cells{display:flex;gap:2px}
+.hm-legend-cells div{width:10px;height:10px;border-radius:2px}
+.activity-note{font-size:11px;color:var(--text3);margin-top:6px}
+
+/* XP bar */
+.xp-card{background:var(--green);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;color:#000}
+.xp-icon{width:36px;height:36px;background:rgba(0,0,0,0.2);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.xp-info{flex:1}
+.xp-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.xp-lvl{font-size:14px;font-weight:800}
+.xp-rank{font-size:11px;font-weight:700;background:rgba(0,0,0,0.2);padding:3px 8px;border-radius:20px}
+.xp-pts{font-size:12px;font-weight:700}
+.xp-bar{height:5px;background:rgba(0,0,0,0.2);border-radius:3px;overflow:hidden}
+.xp-fill{height:100%;background:rgba(0,0,0,0.5);border-radius:3px;transition:width 0.5s}
+
+/* Focus timer */
+.focus-card{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.focus-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.focus-title{font-size:10px;font-weight:700;color:var(--text2);letter-spacing:0.1em;text-transform:uppercase}
+.focus-active{font-size:11px;font-weight:700;color:var(--green)}
+.focus-body{display:flex;align-items:center;gap:16px}
+.focus-ring{position:relative;width:64px;height:64px;flex-shrink:0}
+.focus-ring svg{transform:rotate(-90deg)}
+.focus-ring-bg{stroke:var(--bg4);stroke-width:4;fill:none}
+.focus-ring-fg{stroke:var(--green);stroke-width:4;fill:none;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.focus-icon{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.focus-time{font-size:26px;font-weight:800;font-family:var(--mono)}
+.focus-label{font-size:12px;color:var(--text2);margin-top:2px}
+.focus-btns{display:flex;gap:6px;margin-top:12px}
+.focus-btn{flex:1;padding:9px;border-radius:10px;font-size:12px;font-weight:700;border:none;cursor:pointer;font-family:var(--font);transition:all 0.15s}
+
+/* ===== HABITS ===== */
+.habit-card-full{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.habit-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.habit-card-left{display:flex;align-items:center;gap:10px}
+.habit-icon-box{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.habit-name-text{font-size:14px;font-weight:700}
+.habit-streak-text{font-size:11px;color:var(--text2);margin-top:1px}
+.habit-right{display:flex;align-items:center;gap:6px}
+.hm-full{display:grid;gap:2px}
+.hm-full-cell{border-radius:2px;background:var(--bg3)}
+.hm-full-cell.l1{background:rgba(34,197,94,0.25)}
+.hm-full-cell.l2{background:rgba(34,197,94,0.5)}
+.hm-full-cell.l3{background:rgba(34,197,94,0.75)}
+.hm-full-cell.l4{background:#22c55e}
+.hm-month-labels{display:flex;justify-content:space-between;margin-top:5px;padding:0 1px}
+.hm-month-labels span{font-size:8px;color:var(--text3);font-family:var(--mono)}
+
+.add-btn{width:100%;padding:13px;background:rgba(34,197,94,0.08);color:var(--green);border:1.5px dashed rgba(34,197,94,0.3);border-radius:14px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);transition:all 0.2s;margin-top:4px}
+.add-btn:hover{background:rgba(34,197,94,0.15)}
+
+/* ===== TASKS ===== */
+.task-card-full{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:opacity 0.2s}
+.task-card-full.done-card{opacity:0.5}
+.task-check-big{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s}
+.task-check-big.done{background:var(--green);border-color:var(--green)}
+.task-check-big svg{width:13px;height:13px;stroke:white;stroke-width:2.5;opacity:0}
+.task-check-big.done svg{opacity:1}
+.task-content{flex:1;min-width:0}
+.task-title-text{font-size:14px;font-weight:600}
+.task-title-text.done{text-decoration:line-through;color:var(--text3)}
+.task-meta-row{display:flex;align-items:center;gap:6px;margin-top:3px}
+.task-tag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px}
+.task-priority{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px}
+.p-high{background:rgba(239,68,68,0.15);color:var(--red)}
+.p-medium{background:rgba(245,158,11,0.15);color:var(--amber)}
+.p-low{background:rgba(34,197,94,0.15);color:var(--green)}
+.tag-work{background:rgba(59,130,246,0.15);color:var(--blue)}
+.tag-personal{background:rgba(34,197,94,0.15);color:var(--green)}
+.tag-health{background:rgba(168,85,247,0.15);color:var(--purple)}
+.tag-other-tag{background:rgba(139,148,158,0.15);color:var(--text2)}
+.task-delete{background:none;border:none;color:var(--text3);cursor:pointer;padding:4px;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:color 0.2s}
+.task-delete:hover{color:var(--red)}
+
+.filter-row{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-chip{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;background:var(--bg2);border:1px solid var(--border);color:var(--text2);cursor:pointer;white-space:nowrap;transition:all 0.2s;font-family:var(--font)}
+.filter-chip.active{background:var(--green);border-color:var(--green);color:#000}
+
+/* ===== GOALS ===== */
+.goal-card-full{background:var(--bg2);border-radius:14px;border:1px solid var(--border);padding:14px;margin-bottom:10px}
+.goal-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.goal-title-text{font-size:15px;font-weight:700}
+.goal-desc-text{font-size:12px;color:var(--text2);margin-top:2px;margin-bottom:10px}
+.goal-tags-row{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+.active-chip{font-size:10px;font-weight:700;color:var(--green);background:rgba(34,197,94,0.12);padding:3px 8px;border-radius:20px;display:flex;align-items:center;gap:3px}
+.goal-progress-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.goal-bar{flex:1;height:6px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.goal-fill{height:100%;border-radius:3px;transition:width 0.5s}
+.goal-pct{font-size:11px;font-weight:700;color:var(--text2);font-family:var(--mono);min-width:32px;text-align:right}
+.goal-footer{display:flex;justify-content:space-between;align-items:center}
+.goal-value-text{font-size:12px;color:var(--text2)}
+.goal-time-text{font-size:11px;color:var(--text3)}
+.icon-btn{background:none;border:none;cursor:pointer;color:var(--text3);display:flex;align-items:center;justify-content:center;padding:4px;border-radius:6px;transition:color 0.2s}
+.icon-btn:hover{color:var(--text)}
+
+/* ===== TODAY / CHECK-IN ===== */
+.mood-card{background:var(--bg2);border-radius:16px;border:1px solid var(--border);padding:18px;margin-bottom:12px}
+.mood-center{text-align:center;padding:8px 0 4px}
+.mood-big-num{font-size:52px;font-weight:800;line-height:1;transition:color 0.3s}
+.mood-big-label{font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-top:2px;transition:color 0.3s}
+input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:3px;outline:none;cursor:pointer;background:var(--bg4);margin:14px 0 6px;border:none;padding:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--text);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--green);cursor:pointer}
+.mood-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--text3)}
+.mood-history-row{display:flex;gap:5px;align-items:flex-end;height:44px;margin-top:12px}
+.mh-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1}
+.mh-bar{width:100%;border-radius:3px;min-height:4px;transition:background 0.2s}
+.mh-day{font-size:9px;color:var(--text3);font-family:var(--mono)}
+
+/* Tag colors */
+.cat-financial{background:rgba(249,115,22,0.15);color:var(--orange)}
+.cat-career{background:rgba(124,106,247,0.15);color:#a78bfa}
+.cat-health{background:rgba(168,85,247,0.15);color:var(--purple)}
+.cat-other{background:rgba(20,184,166,0.15);color:var(--teal)}
+
+/* Empty state */
+.empty-state{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty-state p{margin-top:8px;font-size:13px}
+
+/* Color picker */
+.color-picker-row{display:flex;gap:8px;flex-wrap:wrap}
+.color-dot{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:border-color 0.2s}
+.color-dot.selected{border-color:white}
+
+/* Auth overlay */
+.auth-overlay{position:fixed;inset:0;background:rgba(13,17,23,0.94);backdrop-filter:blur(8px);z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+.auth-overlay.open{display:flex}
+.auth-panel{width:min(430px,100%);background:linear-gradient(180deg,rgba(28,35,51,0.98),rgba(22,27,37,0.98));border:1px solid var(--border);border-radius:24px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,0.35)}
+.auth-title{font-size:24px;font-weight:800;line-height:1.05;margin-bottom:10px}
+.auth-subtitle{font-size:12px;color:var(--text2);line-height:1.55;margin-bottom:16px}
+.auth-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.auth-error{min-height:0;color:var(--red);font-size:12px}
+.auth-status{min-height:0;font-size:11px;color:var(--text2)}
+.auth-status.success{color:var(--green)}
+.account-shell{position:relative;flex-shrink:0;z-index:520;margin-top:-4px}
+.account-trigger{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:16px;border:1px solid var(--border);background:linear-gradient(180deg,rgba(28,35,51,0.98),rgba(22,27,37,0.98));box-shadow:0 10px 30px rgba(0,0,0,0.22);cursor:pointer}
+.account-trigger:hover{background:var(--bg3)}
+.account-avatar{width:32px;height:32px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(34,197,94,0.2),rgba(59,130,246,0.16));border:1px solid rgba(255,255,255,0.08);font-size:16px;font-weight:800;color:var(--text)}
+.account-presence{position:absolute;right:5px;bottom:5px;width:10px;height:10px;border-radius:50%;background:var(--text3);border:2px solid var(--bg)}
+.account-presence.synced{background:var(--green)}
+.account-presence.offline{background:var(--amber)}
+.account-menu{position:absolute;top:calc(100% + 8px);right:0;width:min(236px,calc(100vw - 32px));padding:10px;background:linear-gradient(180deg,rgba(28,35,51,0.99),rgba(22,27,37,0.99));border:1px solid var(--border);border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,0.34)}
+.account-menu-head{padding:4px 4px 10px;border-bottom:1px solid var(--border);margin-bottom:10px}
+.account-menu-kicker{font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+.account-menu-email{font-size:11px;color:var(--text2);line-height:1.35;word-break:break-word}
+.account-menu-actions{display:flex;flex-direction:column;gap:8px}
+.account-menu-btn{width:100%;height:40px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,0.02);color:var(--text);font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 14px;line-height:1;text-align:center}
+.account-menu-btn:hover{background:var(--bg3)}
+.account-menu-btn-primary{background:var(--green);border-color:var(--green);color:#000}
+.account-menu-btn-primary:hover{background:var(--green2);border-color:var(--green2)}
+.account-backdrop{position:fixed;inset:0;border:none;background:transparent;padding:0;display:none;z-index:519}
+.account-backdrop.open{display:block}
+.auth-form{display:flex;flex-direction:column;gap:8px}
+.auth-inline-note{font-size:11px;color:var(--text3);line-height:1.45}
+.auth-panel .input-row label{font-size:10px}
+.auth-panel .btn{height:44px}
+
+@media (max-width: 380px){
+  .dash-topbar{gap:10px}
+  .account-menu{width:min(250px,calc(100vw - 24px))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- DASHBOARD -->
+  <div id="dash-screen" class="screen active">
+    <div class="dash-topbar">
+      <div class="dash-heading">
+        <div class="pg-title" id="dash-greeting">Good evening</div>
+        <div style="font-size:12px;color:var(--text2)" id="dash-date"></div>
+      </div>
+      <div class="account-shell" id="account-shell" hidden>
+        <button class="account-trigger" id="account-trigger" type="button" aria-label="Open account menu" aria-expanded="false" onclick="toggleAccountMenu()">
+          <div class="account-avatar" id="dash-emoji">⚡</div>
+          <div class="account-presence" id="account-presence"></div>
+        </button>
+        <div class="account-menu" id="account-menu" hidden>
+          <div class="account-menu-head">
+            <div class="account-menu-kicker" id="auth-status-line">Sync available</div>
+            <div class="account-menu-email" id="auth-user-label">Sign in to use your data on other devices.</div>
+          </div>
+          <div class="account-menu-actions">
+            <button class="account-menu-btn account-menu-btn-primary" id="signout-btn" type="button" onclick="handleAuthButton()">Sign in</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="stats-grid"></div>
+
+    <div class="dash-habits-card" id="dash-habits-section" style="display:none">
+      <div class="dash-section-header">
+        <div class="dash-section-title">Today's Habits</div>
+        <div class="dash-section-count" id="habits-progress-label"></div>
+      </div>
+      <div id="dash-habits-list"></div>
+    </div>
+
+    <div class="focus-card">
+      <div class="focus-header">
+        <div class="focus-title">Focus Timer</div>
+        <div class="focus-active" id="focus-status-label">Idle</div>
+      </div>
+      <div class="focus-body">
+        <div class="focus-ring">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <circle class="focus-ring-bg" cx="32" cy="32" r="28"/>
+            <circle class="focus-ring-fg" id="focus-ring" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="175.9"/>
+          </svg>
+          <div class="focus-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+          </div>
+        </div>
+        <div>
+          <div class="focus-time" id="focus-display">25:00</div>
+          <div class="focus-label" id="focus-mode-label">Deep Work</div>
+        </div>
+      </div>
+      <div class="focus-btns">
+        <button class="focus-btn" id="focus-start-btn" onclick="toggleFocus()" style="background:var(--green);color:#000">Start</button>
+        <button class="focus-btn" onclick="resetFocus()" style="background:var(--bg3);color:var(--text2)">Reset</button>
+        <button class="focus-btn" onclick="cycleFocusMode()" style="background:var(--bg3);color:var(--text2);font-size:11px" id="focus-mode-btn">25 min</button>
+      </div>
+    </div>
+
+    <div class="dash-tasks-card" id="dash-tasks-section" style="display:none">
+      <div class="dash-section-header">
+        <div class="dash-section-title">Tasks</div>
+        <div class="dash-section-count" id="tasks-progress-label"></div>
+      </div>
+      <div id="dash-tasks-list"></div>
+    </div>
+
+    <div class="dash-goals-card" id="dash-goals-section" style="display:none">
+      <div class="dash-section-header">
+        <div class="dash-section-title">Goals</div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <div id="dash-goals-list"></div>
+    </div>
+
+    <div class="activity-card">
+      <div class="activity-header">
+        <div>
+          <span class="activity-year" id="activity-year-label"></span>
+          <span class="activity-title"> Activity</span>
+        </div>
+        <div class="activity-count" id="activity-count-label"></div>
+      </div>
+      <div class="heatmap-months" id="hm-months"></div>
+      <div class="heatmap-grid" id="main-heatmap" style="grid-template-columns:repeat(53,1fr)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div class="activity-note">Every action lights up your graph</div>
+        <div class="hm-legend">
+          <span>Less</span>
+          <div class="hm-legend-cells">
+            <div style="background:var(--bg3)"></div>
+            <div class="hm-cell l1" style="width:10px;height:10px;display:block"></div>
+            <div class="hm-cell l2" style="width:10px;height:10px;display:block"></div>
+            <div class="hm-cell l3" style="width:10px;height:10px;display:block"></div>
+            <div class="hm-cell l4" style="width:10px;height:10px;display:block"></div>
+          </div>
+          <span>More</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="xp-card" id="xp-card">
+      <div class="xp-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><polygon points="13,2 3,14 12,14 11,22 21,10 12,10"/></svg>
+      </div>
+      <div class="xp-info">
+        <div class="xp-top">
+          <div class="xp-lvl" id="xp-level-text">Lvl 1</div>
+          <div class="xp-pts" id="xp-pts-text">0 pts</div>
+        </div>
+        <div style="margin-bottom:6px"><span class="xp-rank" id="xp-rank-text">Beginner</span></div>
+        <div class="xp-bar"><div class="xp-fill" id="xp-bar-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HABITS -->
+  <div id="habits-screen" class="screen">
+    <div class="pg-title">Habits</div>
+    <div class="pg-sub">Your year at a glance</div>
+    <div id="habits-list"></div>
+    <button class="add-btn" onclick="openModal('habit')">+ Add habit</button>
+  </div>
+
+  <!-- TASKS -->
+  <div id="tasks-screen" class="screen">
+    <div class="pg-title">Tasks</div>
+    <div class="pg-sub">Today's to-do list</div>
+    <div class="filter-row" id="task-filters">
+      <button class="filter-chip active" onclick="filterTasks('all',this)">All</button>
+      <button class="filter-chip" onclick="filterTasks('active',this)">Active</button>
+      <button class="filter-chip" onclick="filterTasks('work',this)">Work</button>
+      <button class="filter-chip" onclick="filterTasks('personal',this)">Personal</button>
+      <button class="filter-chip" onclick="filterTasks('health',this)">Health</button>
+      <button class="filter-chip" onclick="filterTasks('high',this)">High Priority</button>
+    </div>
+    <div id="tasks-list"></div>
+    <button class="add-btn" onclick="openModal('task')">+ Add task</button>
+  </div>
+
+  <!-- GOALS -->
+  <div id="goals-screen" class="screen">
+    <div class="pg-title">Goals</div>
+    <div class="pg-sub">Track what matters most</div>
+    <div class="section-label" style="margin-top:0">This Year</div>
+    <div id="goals-year-list"></div>
+    <div class="section-label">3-Year Vision</div>
+    <div id="goals-3yr-list"></div>
+    <button class="add-btn" onclick="openModal('goal')">+ Add goal</button>
+  </div>
+
+  <!-- TODAY -->
+  <div id="today-screen" class="screen">
+    <div class="pg-title">How's your day?</div>
+    <div class="pg-sub">Daily check-in</div>
+
+    <div class="mood-card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:2px">How are you feeling?</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px">Slide to rate — no wrong answers</div>
+      <div class="mood-center">
+        <div class="mood-big-num" id="mood-num">—</div>
+        <div class="mood-big-label" id="mood-lbl" style="color:var(--text3)">Tap to rate</div>
+      </div>
+      <input type="range" min="1" max="10" value="5" id="mood-slider" step="1" oninput="onMoodSlide(this.value)">
+      <div class="mood-ends"><span>Rough</span><span>Amazing</span></div>
+    </div>
+
+    <div class="mood-card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:3px">Reflect on your day</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">What went well? What could be better?</div>
+      <textarea id="reflect-text" placeholder="Write anything on your mind…"></textarea>
+      <button onclick="saveCheckIn()" style="width:100%;margin-top:10px;padding:12px;background:var(--green);color:#000;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:var(--font)" id="save-checkin-btn">Save check-in</button>
+    </div>
+
+    <div class="mood-card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">This week</div>
+      <div class="mood-history-row" id="mood-history"></div>
+    </div>
+  </div>
+
+  <nav>
+    <button class="nav-btn active" onclick="showScreen('dash',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Dash
+    </button>
+    <button class="nav-btn" onclick="showScreen('habits',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="2.5" rx="1.25"/><rect x="3" y="10.75" width="13" height="2.5" rx="1.25"/><rect x="3" y="17.5" width="16" height="2.5" rx="1.25"/></svg>
+      Habits
+    </button>
+    <button class="nav-btn" onclick="showScreen('tasks',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="9,11 12,14 22,4"/><path d="M21,12v7a2,2,0,0,1-2,2H5a2,2,0,0,1-2-2V5a2,2,0,0,1,2-2h11"/></svg>
+      Tasks
+    </button>
+    <button class="nav-btn" onclick="showScreen('goals',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+      Goals
+    </button>
+      <button class="nav-btn" onclick="showScreen('today',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l1.5 4.5H18l-3.75 2.75 1.5 4.5L12 11l-3.75 2.75 1.5-4.5L6 6.5h4.5z"/></svg>
+        Today
+      </button>
+    </nav>
+  </div>
+
+      <div class="auth-overlay open" id="auth-overlay">
+    <div class="auth-panel">
+      <div class="auth-title">Sign in</div>
+      <div class="auth-subtitle">Use your email and password. If it&apos;s your first time here, create an account below.</div>
+      <form id="auth-form" class="auth-form">
+        <div class="input-row"><label for="auth-email">Email</label><input type="email" id="auth-email" placeholder="you@domain.com" autocomplete="email" inputmode="email"></div>
+        <div class="input-row"><label for="auth-password">Password</label><input type="password" id="auth-password" placeholder="At least 6 characters" autocomplete="current-password"></div>
+        <div class="auth-actions">
+          <button class="btn btn-primary" id="auth-signin-btn" type="submit">Sign in</button>
+          <button class="btn" id="auth-signup-btn" type="button">Create account</button>
+        </div>
+        <div id="auth-loading" class="auth-status"></div>
+        <div id="auth-error" class="auth-error"></div>
+        <div class="auth-inline-note">Use the same account on another device to sync your data there too.</div>
+      </form>
+    </div>
+  </div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModalIfOutside(event)">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<button class="account-backdrop" id="account-backdrop" type="button" onclick="closeAccountMenu()" aria-hidden="true"></button>
+
+<script>
+// ===== STORAGE + AUTH =====
+const KEY = 'loggd_v2';
+const SUPABASE_URL = 'https://ridgdirgetcyklmkxztb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Md_hmw4Lris14s-HMbD86A_VDl1r1DT';
+const SUPABASE_TABLE = 'app_state';
+
+const SUPABASE_READY = Boolean(
+  SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY &&
+  /^https:\/\/.+\.supabase\.co$/.test(SUPABASE_URL) &&
+  window.supabase &&
+  window.supabase.createClient
+);
+const supabaseClient = SUPABASE_READY ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
+
+let currentUser = null;
+let remoteSaveTimeout = null;
+
+function defaults() {
+  return { habits:[], tasks:[], goals:[], checkins:[], activity:{}, xp:0, focusMin:0, streak:0, lastActive:null };
+}
+function normalizeState(raw) {
+  const base = defaults();
+  const safe = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    habits: Array.isArray(safe.habits) ? safe.habits : base.habits,
+    tasks: Array.isArray(safe.tasks) ? safe.tasks : base.tasks,
+    goals: Array.isArray(safe.goals) ? safe.goals : base.goals,
+    checkins: Array.isArray(safe.checkins) ? safe.checkins : base.checkins,
+    activity: (safe.activity && typeof safe.activity === 'object' && !Array.isArray(safe.activity)) ? safe.activity : base.activity,
+    xp: Number.isFinite(safe.xp) ? safe.xp : base.xp,
+    focusMin: Number.isFinite(safe.focusMin) ? safe.focusMin : base.focusMin,
+    streak: Number.isFinite(safe.streak) ? safe.streak : base.streak,
+    lastActive: safe.lastActive ?? base.lastActive,
+    updatedAt: Number.isFinite(safe.updatedAt) ? safe.updatedAt : 0
+  };
+}
+function hasMeaningfulState(raw = {}) {
+  const state = normalizeState(raw);
+  return Boolean(
+    state.updatedAt ||
+    state.habits.length ||
+    state.tasks.length ||
+    state.goals.length ||
+    state.checkins.length ||
+    Object.keys(state.activity).length ||
+    state.xp ||
+    state.focusMin ||
+    state.streak ||
+    state.lastActive
+  );
+}
+function pickNewestState(candidates = []) {
+  return candidates.reduce((best, entry) => {
+    if(!entry || !hasMeaningfulState(entry.state)) return best;
+    if(!best) return entry;
+    return (entry.state.updatedAt || 0) > (best.state.updatedAt || 0) ? entry : best;
+  }, null);
+}
+function stateStorageKey(userId) { return `${KEY}:${userId || 'local'}`; }
+function loadFromLocalStorage(userId) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(stateStorageKey(userId)));
+    return normalizeState(parsed);
+  } catch {
+    return defaults();
+  }
+}
+function load() { return loadFromLocalStorage(); }
+function toPersistedState(state = S) {
+  const payload = normalizeState(state);
+  payload.updatedAt = Date.now();
+  return payload;
+}
+function saveLocal(state) {
+  localStorage.setItem(stateStorageKey(currentUser?.id), JSON.stringify(state));
+}
+function queueRemoteSave(state) {
+  if(!supabaseClient || !currentUser || !state) return;
+  if(remoteSaveTimeout) clearTimeout(remoteSaveTimeout);
+  remoteSaveTimeout = setTimeout(() => syncToSupabase(state), 250);
+}
+async function syncToSupabase(state) {
+  if(!supabaseClient || !currentUser) return;
+  try {
+    const payload = toPersistedState(state);
+    const { error } = await supabaseClient
+      .from(SUPABASE_TABLE)
+      .upsert({ user_id: currentUser.id, payload, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    if(error) throw error;
+  } catch (err) {
+    console.warn('Supabase sync failed (local data already saved):', err);
+  }
+}
+async function loadFromSupabase() {
+  if(!supabaseClient || !currentUser) return null;
+  try {
+    const { data, error } = await supabaseClient
+      .from(SUPABASE_TABLE)
+      .select('payload')
+      .eq('user_id', currentUser.id)
+      .maybeSingle();
+    if(error) {
+      console.warn('Supabase load failed:', error);
+      return null;
+    }
+    return data?.payload ? normalizeState(data.payload) : null;
+  } catch (err) {
+    console.warn('Supabase load failed:', err);
+    return null;
+  }
+}
+function setAuthLoading(msg='', tone='') {
+  const target = document.getElementById('auth-loading');
+  if(!target) return;
+  target.textContent = msg || '';
+  target.className = ['auth-status', tone].filter(Boolean).join(' ');
+}
+function setAuthError(msg='') {
+  const target = document.getElementById('auth-error');
+  if(!target) return;
+  target.textContent = msg;
+}
+function clearAuthFields({ keepEmail=false } = {}) {
+  const emailInput = document.getElementById('auth-email');
+  const passwordInput = document.getElementById('auth-password');
+  if(emailInput && !keepEmail) emailInput.value = '';
+  if(passwordInput) passwordInput.value = '';
+}
+function getAuthFormValues() {
+  const emailInput = document.getElementById('auth-email');
+  const passwordInput = document.getElementById('auth-password');
+  if(!emailInput || !passwordInput) return null;
+  if(typeof emailInput.reportValidity === 'function' && !emailInput.reportValidity()) {
+    setAuthError('Enter a valid email address');
+    return null;
+  }
+  const email = emailInput.value.trim().toLowerCase();
+  const password = passwordInput.value;
+  if(!email) {
+    setAuthError('Enter a valid email address');
+    return null;
+  }
+  if(password.length < 6) {
+    setAuthError('Use a password with at least 6 characters');
+    return null;
+  }
+  return { email, password };
+}
+function explainAuthError(message='') {
+  if(/invalid login credentials/i.test(message)) return 'That email or password is incorrect.';
+  if(/user already registered/i.test(message)) return 'That email already has an account. Use Sign in instead.';
+  if(/password should be at least/i.test(message)) return 'Use a password with at least 6 characters.';
+  if(/email not confirmed/i.test(message)) return 'Email confirmation is still enabled in Supabase. Turn it off before using this flow.';
+  return message || 'Something went wrong. Please try again.';
+}
+function refreshAuthButtons() {
+  const signInBtn = document.getElementById('auth-signin-btn');
+  const signUpBtn = document.getElementById('auth-signup-btn');
+  if(signInBtn) {
+    signInBtn.disabled = false;
+    signInBtn.textContent = 'Sign in';
+  }
+  if(signUpBtn) {
+    signUpBtn.disabled = false;
+    signUpBtn.textContent = 'Create account';
+  }
+}
+function setAuthBusy(isBusy) {
+  const signInBtn = document.getElementById('auth-signin-btn');
+  const signUpBtn = document.getElementById('auth-signup-btn');
+  if(typeof isBusy === 'string') {
+    if(signInBtn) {
+      signInBtn.disabled = true;
+      signInBtn.textContent = isBusy === 'signin' ? 'Signing in...' : 'Sign in';
+    }
+    if(signUpBtn) {
+      signUpBtn.disabled = true;
+      signUpBtn.textContent = isBusy === 'signup' ? 'Creating account...' : 'Create account';
+    }
+    return;
+  }
+  refreshAuthButtons();
+}
+function openAccountMenu() {
+  const menu = document.getElementById('account-menu');
+  const backdrop = document.getElementById('account-backdrop');
+  const trigger = document.getElementById('account-trigger');
+  if(!menu || !backdrop || !trigger) return;
+  menu.hidden = false;
+  backdrop.classList.add('open');
+  trigger.setAttribute('aria-expanded', 'true');
+}
+function closeAccountMenu() {
+  const menu = document.getElementById('account-menu');
+  const backdrop = document.getElementById('account-backdrop');
+  const trigger = document.getElementById('account-trigger');
+  if(menu) menu.hidden = true;
+  if(backdrop) backdrop.classList.remove('open');
+  if(trigger) trigger.setAttribute('aria-expanded', 'false');
+}
+function toggleAccountMenu() {
+  const menu = document.getElementById('account-menu');
+  if(!menu) return;
+  if(menu.hidden) openAccountMenu();
+  else closeAccountMenu();
+}
+function showAuthOverlay() {
+  closeAccountMenu();
+  setAuthError('');
+  setAuthLoading('');
+  document.getElementById('auth-overlay').classList.add('open');
+  setTimeout(() => {
+    refreshAuthButtons();
+    document.getElementById('auth-email')?.focus();
+  }, 0);
+}
+function hideAuthOverlay() {
+  document.getElementById('auth-overlay').classList.remove('open');
+}
+function bindAuthPanelActions() {
+  const authForm = document.getElementById('auth-form');
+  const signUpBtn = document.getElementById('auth-signup-btn');
+  authForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    signInWithPasswordAuth();
+  });
+  signUpBtn?.addEventListener('click', (event) => {
+    event.preventDefault();
+    signUpWithPasswordAuth();
+  });
+}
+function updateAuthButton() {
+  const accountShell = document.getElementById('account-shell');
+  const btn = document.getElementById('signout-btn');
+  const userLabel = document.getElementById('auth-user-label');
+  const statusLine = document.getElementById('auth-status-line');
+  const emoji = document.getElementById('dash-emoji');
+  const presence = document.getElementById('account-presence');
+  if(!btn) return;
+  if(currentUser) {
+    if(accountShell) accountShell.hidden = false;
+    hideAuthOverlay();
+    if(emoji) emoji.textContent = (currentUser.email || 'A').slice(0,1).toUpperCase();
+    if(presence) presence.className = 'account-presence synced';
+    btn.textContent = 'Log out';
+    btn.style.display = 'inline-flex';
+    if(statusLine) statusLine.textContent = 'Signed account';
+    if(userLabel) userLabel.textContent = currentUser.email || 'Signed in';
+  } else {
+    if(accountShell) accountShell.hidden = true;
+    if(emoji) emoji.textContent = '⚡';
+    if(presence) presence.className = 'account-presence';
+    btn.textContent = 'Sign in';
+    btn.style.display = 'inline-flex';
+    if(statusLine) statusLine.textContent = 'Sync available';
+    if(userLabel) userLabel.textContent = 'Sign in to use your data on other devices.';
+  }
+}
+function handleAuthButton() {
+  closeAccountMenu();
+  if(!supabaseClient) {
+    showToast('Supabase is not configured in this build yet.');
+    return;
+  }
+  if(currentUser) signOut();
+  else showAuthOverlay();
+}
+async function initSignedInUser(user) {
+  if(!user?.id) return;
+  currentUser = user;
+  setAuthBusy(false);
+  closeAccountMenu();
+  hideAuthOverlay();
+  updateAuthButton();
+  const anonymousLocal = loadFromLocalStorage();
+  const userLocal = loadFromLocalStorage(user.id);
+  const remote = await loadFromSupabase();
+
+  const bestAccountState = pickNewestState([
+    { source: 'anonymous-local', state: anonymousLocal },
+    { source: 'remote', state: remote },
+    { source: 'user-local', state: userLocal }
+  ]);
+
+  if(bestAccountState) {
+    S = normalizeState(bestAccountState.state);
+  } else {
+    S = userLocal;
+  }
+
+  saveLocal(S);
+  if(hasMeaningfulState(anonymousLocal) && (S.updatedAt || 0) >= (anonymousLocal.updatedAt || 0)) {
+    localStorage.removeItem(stateStorageKey());
+  }
+  if(!remote || (S.updatedAt || 0) > (remote.updatedAt || 0)) queueRemoteSave(S);
+  renderAll();
+  hideAuthOverlay();
+}
+async function signInWithPasswordAuth() {
+  if(!supabaseClient) return;
+  const credentials = getAuthFormValues();
+  if(!credentials) return;
+  setAuthError('');
+  setAuthBusy('signin');
+  setAuthLoading('Signing you in...');
+  const { data, error } = await supabaseClient.auth.signInWithPassword(credentials);
+  setAuthBusy(false);
+  if(error) {
+    setAuthLoading('');
+    setAuthError(explainAuthError(error.message));
+    return;
+  }
+  if(data?.user) await initSignedInUser(data.user);
+  setAuthLoading('Signed in.', 'success');
+  showToast('Signed in', 'success');
+}
+async function signUpWithPasswordAuth() {
+  if(!supabaseClient) return;
+  const credentials = getAuthFormValues();
+  if(!credentials) return;
+  setAuthError('');
+  setAuthBusy('signup');
+  setAuthLoading('Creating your account...');
+  const { data, error } = await supabaseClient.auth.signUp(credentials);
+  setAuthBusy(false);
+  if(error) {
+    setAuthLoading('');
+    setAuthError(explainAuthError(error.message));
+    return;
+  }
+  if(data?.session?.user) {
+    await initSignedInUser(data.user);
+    setAuthLoading('Account created. Signing you in...', 'success');
+    showToast('Account created', 'success');
+    return;
+  }
+  setAuthLoading('Account created. Sign in with your new password.', 'success');
+  showToast('Account created', 'success');
+}
+async function bootstrapAuthSession() {
+  if(!supabaseClient) {
+    hideAuthOverlay();
+    updateAuthButton();
+    return;
+  }
+  const { data: { session }, error } = await supabaseClient.auth.getSession();
+  if(error) console.warn('Session check failed:', error);
+  const { data: { subscription } } = supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if(session?.user) {
+      await initSignedInUser(session.user);
+      hideAuthOverlay();
+      return;
+    }
+    if(event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+      currentUser = null;
+      S = defaults();
+      updateAuthButton();
+      clearAuthFields();
+      showAuthOverlay();
+      renderAll();
+    }
+  });
+  if(session?.user) {
+    await initSignedInUser(session.user);
+  } else {
+    currentUser = null;
+    S = defaults();
+    clearAuthFields();
+    updateAuthButton();
+    showAuthOverlay();
+    renderAll();
+  }
+  window.__supabaseAuthSubscription = subscription;
+}
+async function signOut() {
+  if(!supabaseClient) {
+    currentUser = null;
+    S = defaults();
+    updateAuthButton();
+    clearAuthFields();
+    showAuthOverlay();
+    renderAll();
+    return;
+  }
+  await supabaseClient.auth.signOut();
+  currentUser = null;
+  closeAccountMenu();
+  S = defaults();
+  updateAuthButton();
+  clearAuthFields();
+  showAuthOverlay();
+  renderAll();
+  showToast('Signed out.');
+}
+
+let S = load();
+function save() {
+  const persisted = toPersistedState(S);
+  S = persisted;
+  saveLocal(persisted);
+  queueRemoteSave(persisted);
+}
+
+// ===== XP & LEVELS =====
+const RANKS = [
+  [0,'Beginner'],[100,'Consistent'],[300,'Focused'],[600,'Disciplined'],
+  [1000,'Devoted'],[1500,'Elite'],[2500,'Legend']
+];
+function addXP(pts) {
+  const before = getLevel(S.xp);
+  S.xp += pts;
+  const after = getLevel(S.xp);
+  save();
+  renderXP();
+  if(after.lvl > before.lvl) showToast('Level up! You reached Lvl '+after.lvl,'badge-toast');
+}
+function getLevel(xp) {
+  let lvl=1, rank='Beginner', nextXP=100;
+  for(let i=0;i<RANKS.length;i++) {
+    if(xp >= RANKS[i][0]) { rank=RANKS[i][1]; lvl=i+1; }
+    if(i<RANKS.length-1 && xp < RANKS[i+1][0]) { nextXP=RANKS[i+1][0]; break; }
+  }
+  const prevXP = RANKS[Math.max(0,lvl-1)][0];
+  const pct = Math.min(100, Math.round((xp-prevXP)/(nextXP-prevXP)*100));
+  return {lvl, rank, pct};
+}
+function renderXP() {
+  const {lvl,rank,pct} = getLevel(S.xp);
+  document.getElementById('xp-level-text').textContent = 'Lvl '+lvl;
+  document.getElementById('xp-pts-text').textContent = S.xp.toLocaleString()+' pts';
+  document.getElementById('xp-rank-text').textContent = rank;
+  document.getElementById('xp-bar-fill').style.width = pct+'%';
+}
+
+// ===== ACTIVITY =====
+function localDayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth()+1).padStart(2,'0');
+  const d = String(date.getDate()).padStart(2,'0');
+  return `${y}-${m}-${d}`;
+}
+function startOfLocalDay(date = new Date()) {
+  const next = new Date(date);
+  next.setHours(0,0,0,0);
+  return next;
+}
+function todayKey() { return localDayKey(new Date()); }
+function logActivity(n=1) {
+  const k = todayKey();
+  S.activity[k] = (S.activity[k]||0) + n;
+  // streak
+  const yest = new Date(); yest.setDate(yest.getDate()-1);
+  const yestKey = localDayKey(yest);
+  if(S.lastActive === yestKey || S.lastActive === k) {
+    if(S.lastActive !== k) S.streak = (S.streak||0)+1;
+  } else if(S.lastActive !== k) { S.streak = 1; }
+  S.lastActive = k;
+  save();
+  renderHeatmap();
+}
+
+function renderHeatmap() {
+  const grid = document.getElementById('main-heatmap');
+  if(!grid) return;
+  const today = startOfLocalDay(new Date());
+  const year = today.getFullYear();
+  document.getElementById('activity-year-label').textContent = year;
+  const startOfYear = new Date(year,0,1);
+  const dayOfWeek = startOfYear.getDay();
+  const totalCells = 53*7;
+  let cells='';
+  let totalCount=0;
+  for(let i=0;i<totalCells;i++){
+    const d = new Date(startOfYear);
+    d.setDate(d.getDate() + i - dayOfWeek);
+    const k = localDayKey(d);
+    const val = S.activity[k]||0;
+    totalCount += val;
+    const isFuture = startOfLocalDay(d) > today;
+    let cls='hm-cell';
+    if(!isFuture && val>0){
+      if(val>=8) cls+=' l4';
+      else if(val>=5) cls+=' l3';
+      else if(val>=3) cls+=' l2';
+      else cls+=' l1';
+    }
+    cells += `<div class="${cls}" title="${k}: ${val} actions"></div>`;
+  }
+  grid.innerHTML = cells;
+  document.getElementById('activity-count-label').textContent = totalCount+' contributions';
+  // month labels
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let ml='';
+  [0,1,2,3,4,5,6,7,8,9,10,11].forEach(m=>{
+    ml+=`<span>${months[m]}</span>`;
+  });
+  document.getElementById('hm-months').innerHTML = ml;
+}
+
+// ===== HEATMAP FOR HABIT =====
+function buildHabitHeatmap(h) {
+  const today = startOfLocalDay(new Date());
+  const year = today.getFullYear();
+  const startOfYear = new Date(year,0,1);
+  const dayOfWeek = startOfYear.getDay();
+  const COLS=53, ROWS=7;
+  let cells='';
+  for(let i=0;i<COLS*ROWS;i++){
+    const d = new Date(startOfYear);
+    d.setDate(d.getDate() + i - dayOfWeek);
+    const k = localDayKey(d);
+    const done = h.log && h.log[k];
+    const isFuture = startOfLocalDay(d) > today;
+    let cls='hm-full-cell';
+    if(!isFuture && done) cls+=' l4';
+    cells+=`<div class="${cls}" style="width:${Math.floor(330/COLS)}px;height:${Math.floor(330/COLS)}px"></div>`;
+  }
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ml = months.map(m=>`<span>${m}</span>`).join('');
+  return `<div class="hm-full" style="grid-template-columns:repeat(${COLS},1fr);gap:2px">${cells}</div>
+    <div class="hm-month-labels">${ml}</div>`;
+}
+
+function countHabitDone(h) {
+  return Object.values(h.log||{}).filter(Boolean).length;
+}
+
+// ===== STREAK CALC =====
+function calcStreak(log) {
+  let streak=0, d=startOfLocalDay(new Date());
+  while(true){
+    const k=localDayKey(d);
+    if(log[k]) streak++;
+    else break;
+    d.setDate(d.getDate()-1);
+    if(streak>365) break;
+  }
+  return streak;
+}
+
+// ===== HABITS =====
+function isHabitDoneToday(h) { return !!(h.log && h.log[todayKey()]); }
+
+function toggleHabitToday(id) {
+  const h = S.habits.find(x=>x.id===id);
+  if(!h) return;
+  if(!h.log) h.log={};
+  const k = todayKey();
+  if(h.log[k]) { h.log[k]=false; }
+  else { h.log[k]=true; logActivity(2); addXP(10); showToast('Habit done! +10 XP','success'); }
+  save();
+  renderAll();
+}
+
+function renderHabits() {
+  const list = document.getElementById('habits-list');
+  if(!S.habits.length){
+    list.innerHTML=`<div class="empty-state"><div style="font-size:36px">🌱</div><p>No habits yet. Add your first one!</p></div>`;
+    return;
+  }
+  list.innerHTML = S.habits.map(h=>{
+    const done = isHabitDoneToday(h);
+    const streak = calcStreak(h.log||{});
+    const daysTotal = countHabitDone(h);
+    return `<div class="habit-card-full">
+      <div class="habit-card-header">
+        <div class="habit-card-left">
+          <div class="habit-icon-box" style="background:${h.color}22">${h.icon}</div>
+          <div>
+            <div class="habit-name-text">${h.name}</div>
+            <div class="habit-streak-text">🔥 ${streak} streak · ${daysTotal} total days</div>
+          </div>
+        </div>
+        <div class="habit-right">
+          <button class="habit-check ${done?'done':''}" onclick="toggleHabitToday('${h.id}')" style="${done?'background:'+h.color+';border-color:'+h.color:''}">
+            <svg viewBox="0 0 24 24" fill="none"><polyline points="20,6 9,17 4,12" stroke="white" stroke-width="2.5"/></svg>
+          </button>
+          <button class="icon-btn" onclick="deleteHabit('${h.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/><path d="M10,11v6m4-6v6"/></svg>
+          </button>
+        </div>
+      </div>
+      ${buildHabitHeatmap(h)}
+    </div>`;
+  }).join('');
+}
+
+function deleteHabit(id) {
+  S.habits = S.habits.filter(x=>x.id!==id);
+  save(); renderAll();
+}
+
+// ===== TASKS =====
+let taskFilter = 'all';
+
+function filterTasks(f, btn) {
+  taskFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  renderTasks();
+}
+
+function toggleTask(id) {
+  const t = S.tasks.find(x=>x.id===id);
+  if(!t) return;
+  t.done = !t.done;
+  if(t.done) { logActivity(1); addXP(5); showToast('Task complete! +5 XP','success'); }
+  save(); renderAll();
+}
+
+function deleteTask(id) {
+  S.tasks = S.tasks.filter(x=>x.id!==id);
+  save(); renderAll();
+}
+
+function priorityColor(p) {
+  return p==='high'?'var(--red)':p==='medium'?'var(--amber)':'var(--green)';
+}
+
+function renderTasks() {
+  const list = document.getElementById('tasks-list');
+  let tasks = S.tasks;
+  if(taskFilter==='active') tasks=tasks.filter(t=>!t.done);
+  else if(taskFilter==='high') tasks=tasks.filter(t=>t.priority==='high');
+  else if(['work','personal','health'].includes(taskFilter)) tasks=tasks.filter(t=>t.tag===taskFilter);
+  
+  if(!tasks.length){
+    list.innerHTML=`<div class="empty-state"><div style="font-size:36px">✅</div><p>${S.tasks.length?'No tasks match this filter.':'Add your first task!'}</p></div>`;
+    return;
+  }
+  list.innerHTML = tasks.map(t=>`
+    <div class="task-card-full ${t.done?'done-card':''}">
+      <button class="task-check-big ${t.done?'done':''}" onclick="toggleTask('${t.id}')" style="${t.done?'background:var(--green);border-color:var(--green)':''}">
+        <svg viewBox="0 0 24 24" fill="none"><polyline points="20,6 9,17 4,12" stroke="white" stroke-width="2.5"/></svg>
+      </button>
+      <div class="task-content">
+        <div class="task-title-text ${t.done?'done':''}">${t.title}</div>
+        <div class="task-meta-row">
+          ${t.tag?`<span class="task-tag tag-${t.tag==='other'?'other-tag':t.tag}">${t.tag}</span>`:''}
+          ${t.priority?`<span class="task-priority p-${t.priority}">${t.priority}</span>`:''}
+        </div>
+      </div>
+      <button class="task-delete" onclick="deleteTask('${t.id}')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/></svg>
+      </button>
+    </div>
+  `).join('');
+}
+
+// ===== GOALS =====
+function renderGoals() {
+  const thisYear = S.goals.filter(g=>g.horizon==='year');
+  const threeYr = S.goals.filter(g=>g.horizon==='3yr');
+  
+  function goalHTML(g) {
+    const pct = g.target>0 ? Math.min(100,Math.round(g.current/g.target*100)) : 0;
+    const catClass = `cat-${g.category||'other'}`;
+    const goalColor = g.category==='financial'?'var(--orange)':g.category==='career'?'#a78bfa':g.category==='health'?'var(--purple)':'var(--teal)';
+    return `<div class="goal-card-full">
+      <div class="goal-card-header">
+        <div style="flex:1">
+          <div class="goal-title-text">${g.title}</div>
+          <div class="goal-desc-text">${g.desc||''}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="icon-btn" onclick="openUpdateGoal('${g.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+          <button class="icon-btn" onclick="deleteGoal('${g.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="goal-tags-row">
+        <span class="task-tag ${catClass}">${g.category||'other'}</span>
+        <span class="active-chip">
+          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="22,7 13,16 8,11 2,17"/><polyline points="16,7 22,7 22,13"/></svg>
+          Active
+        </span>
+        ${g.timeLeft?`<span style="font-size:11px;color:var(--text3)">${g.timeLeft}</span>`:''}
+      </div>
+      <div class="goal-progress-row">
+        <div class="goal-bar"><div class="goal-fill" style="width:${pct}%;background:${goalColor}"></div></div>
+        <div class="goal-pct">${pct}%</div>
+      </div>
+      <div class="goal-footer">
+        <div class="goal-value-text">${g.target>0?g.current.toLocaleString()+' / '+g.target.toLocaleString()+' '+g.unit:'0/0 milestones'}</div>
+      </div>
+    </div>`;
+  }
+
+  const yl = document.getElementById('goals-year-list');
+  const tl = document.getElementById('goals-3yr-list');
+  yl.innerHTML = thisYear.length ? thisYear.map(goalHTML).join('') : `<div class="empty-state"><div style="font-size:28px">🎯</div><p>No yearly goals yet</p></div>`;
+  tl.innerHTML = threeYr.length ? threeYr.map(goalHTML).join('') : `<div class="empty-state"><div style="font-size:28px">🚀</div><p>No 3-year goals yet</p></div>`;
+}
+
+function deleteGoal(id) {
+  S.goals = S.goals.filter(x=>x.id!==id);
+  save(); renderAll();
+}
+
+function openUpdateGoal(id) {
+  const g = S.goals.find(x=>x.id===id);
+  if(!g) return;
+  const modal = document.getElementById('modal-content');
+  modal.innerHTML = `
+    <div class="modal-handle"></div>
+    <div class="modal-title">Update: ${g.title}</div>
+    <div class="input-row"><label for="upd-val">Current Value</label><input type="number" id="upd-val" value="${g.current}" min="0"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveGoalUpdate('${id}')">Update</button>
+    </div>`;
+  openModalEl();
+}
+
+function saveGoalUpdate(id) {
+  const g = S.goals.find(x=>x.id===id);
+  if(!g) return;
+  const val = parseFloat(document.getElementById('upd-val').value)||0;
+  g.current = val;
+  addXP(15);
+  logActivity(1);
+  save(); closeModal(); renderAll();
+  showToast('Goal updated! +15 XP','success');
+}
+
+// ===== TODAY / CHECK-IN =====
+const MOOD_LABELS=['','Awful','Rough','Meh','Low','Okay','Decent','Good','Great','Excellent','Perfect'];
+const MOOD_COLORS=['','#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#06b6d4','#818cf8','#7c6af7'];
+
+function onMoodSlide(v) {
+  const n = parseInt(v);
+  document.getElementById('mood-num').textContent = n;
+  document.getElementById('mood-num').style.color = MOOD_COLORS[n];
+  document.getElementById('mood-lbl').textContent = MOOD_LABELS[n];
+  document.getElementById('mood-lbl').style.color = MOOD_COLORS[n];
+}
+
+function saveCheckIn() {
+  const score = parseInt(document.getElementById('mood-slider').value);
+  const note = document.getElementById('reflect-text').value.trim();
+  const checkin = { date: todayKey(), score, note, ts: Date.now() };
+  S.checkins = S.checkins.filter(c=>c.date!==todayKey());
+  S.checkins.push(checkin);
+  logActivity(1); addXP(20);
+  save(); renderMoodHistory();
+  const btn = document.getElementById('save-checkin-btn');
+  btn.textContent = '✓ Saved!'; btn.style.background='var(--green2)';
+  setTimeout(()=>{btn.textContent='Save check-in';btn.style.background='';},2000);
+  showToast('Check-in saved! +20 XP','success');
+}
+
+function renderMoodHistory() {
+  const days=['M','T','W','T','F','S','S'];
+  const today = startOfLocalDay(new Date());
+  const row = document.getElementById('mood-history');
+  if(!row) return;
+  let html='';
+  for(let i=6;i>=0;i--){
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const k=localDayKey(d);
+    const c = S.checkins.find(x=>x.date===k);
+    const score = c?c.score:0;
+    const h = score ? score*4 : 6;
+    const col = score ? MOOD_COLORS[score]+'66' : 'var(--bg4)';
+    html+=`<div class="mh-col"><div class="mh-bar" style="height:${h}px;background:${col}"></div><div class="mh-day">${days[6-i]}</div></div>`;
+  }
+  row.innerHTML=html;
+}
+
+// ===== DASHBOARD RENDER =====
+function renderDash() {
+  const today = new Date();
+  const hr = today.getHours();
+  const greet = hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  document.getElementById('dash-greeting').textContent = greet;
+  document.getElementById('dash-date').textContent = today.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+
+  // Stats
+  const habitsDoneToday = S.habits.filter(h=>isHabitDoneToday(h)).length;
+  const tasksDoneToday = S.tasks.filter(t=>t.done).length;
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-num orange">🔥 ${S.streak||0}</div><div class="stat-label">streak</div></div>
+    <div class="stat-card"><div class="stat-num green">${S.habits.length}</div><div class="stat-label">habits</div></div>
+    <div class="stat-card"><div class="stat-num blue">${tasksDoneToday}/${S.tasks.length}</div><div class="stat-label">tasks done</div></div>
+    <div class="stat-card"><div class="stat-num purple">${S.focusMin||0}</div><div class="stat-label">focus min</div></div>
+  `;
+
+  // Habits today
+  const habitsSection = document.getElementById('dash-habits-section');
+  const habitsList = document.getElementById('dash-habits-list');
+  if(S.habits.length) {
+    habitsSection.style.display='block';
+    document.getElementById('habits-progress-label').textContent = habitsDoneToday+'/'+S.habits.length;
+    habitsList.innerHTML = S.habits.map(h=>{
+      const done=isHabitDoneToday(h);
+      const streak=calcStreak(h.log||{});
+      return `<div class="dash-habit-row">
+        <button class="habit-check ${done?'done':''}" onclick="toggleHabitToday('${h.id}')" style="${done?'background:'+h.color+';border-color:'+h.color:''}">
+          <svg viewBox="0 0 24 24" fill="none"><polyline points="20,6 9,17 4,12" stroke="white" stroke-width="2.5"/></svg>
+        </button>
+        <span class="dash-habit-name ${done?'done-text':''}">${h.name}</span>
+        ${streak>0?`<span class="streak-badge">🔥 ${streak}</span>`:''}
+      </div>`;
+    }).join('');
+  } else { habitsSection.style.display='none'; }
+
+  // Tasks
+  const tasksSection = document.getElementById('dash-tasks-section');
+  const tasksList2 = document.getElementById('dash-tasks-list');
+  if(S.tasks.length) {
+    tasksSection.style.display='block';
+    document.getElementById('tasks-progress-label').textContent = tasksDoneToday+'/'+S.tasks.length;
+    tasksList2.innerHTML = S.tasks.slice(0,4).map(t=>`
+      <div class="dash-task-row">
+        <button class="task-circle ${t.done?'done':''}" onclick="toggleTask('${t.id}')">
+          <svg viewBox="0 0 24 24" fill="none"><polyline points="20,6 9,17 4,12" stroke="white" stroke-width="2.5"/></svg>
+        </button>
+        <span class="dash-task-name ${t.done?'done':''}">${t.title}</span>
+        ${t.tag?`<span class="task-tag tag-${t.tag==='other'?'other-tag':t.tag}" style="font-size:9px">${t.tag}</span>`:''}
+        <div class="priority-dot" style="background:${priorityColor(t.priority||'low')}"></div>
+      </div>`).join('');
+  } else { tasksSection.style.display='none'; }
+
+  // Goals
+  const goalsSection = document.getElementById('dash-goals-section');
+  const goalsList2 = document.getElementById('dash-goals-list');
+  if(S.goals.length) {
+    goalsSection.style.display='block';
+    goalsList2.innerHTML = S.goals.slice(0,3).map(g=>{
+      const pct = g.target>0?Math.min(100,Math.round(g.current/g.target*100)):0;
+      const goalColor = g.category==='financial'?'var(--orange)':g.category==='career'?'#a78bfa':g.category==='health'?'var(--purple)':'var(--teal)';
+      return `<div class="dash-goal-row">
+        <div class="dash-goal-header">
+          <span class="dash-goal-name">${g.title}</span>
+          <span class="dash-goal-val">${g.target>0?g.current+'/'+g.target:''}</span>
+        </div>
+        <div class="mini-bar"><div class="mini-fill" style="width:${pct}%;background:${goalColor}"></div></div>
+      </div>`;
+    }).join('');
+  } else { goalsSection.style.display='none'; }
+}
+
+// ===== MODAL SYSTEM =====
+const COLORS = ['#22c55e','#3b82f6','#f97316','#a855f7','#ef4444','#14b8a6','#f59e0b','#ec4899','#8b5cf6','#06b6d4'];
+const ICONS = ['⚡','📚','💪','🧘','🚴','💻','🎨','🎵','🌿','🍎','✍️','🏃','💊','🛌','🧠'];
+let selColor = COLORS[0], selIcon = ICONS[0];
+
+function openModal(type) {
+  const m = document.getElementById('modal-content');
+  if(type==='habit') {
+    selColor=COLORS[0]; selIcon=ICONS[0];
+    m.innerHTML=`
+      <div class="modal-handle"></div>
+      <div class="modal-title">New Habit</div>
+      <div class="input-row"><label for="h-name">Name</label><input type="text" id="h-name" placeholder="e.g. Read 30 min" maxlength="40"></div>
+      <div class="input-row"><label>Icon</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${ICONS.map(ic=>`<button onclick="selIcon='${ic}';document.querySelectorAll('.icon-sel').forEach(b=>b.style.background='');this.style.background='var(--bg4)'" class="icon-sel" style="font-size:20px;background:none;border:1px solid var(--border);border-radius:8px;padding:5px 8px;cursor:pointer;transition:background 0.2s">${ic}</button>`).join('')}</div>
+      </div>
+      <div class="input-row"><label>Color</label>
+        <div class="color-picker-row" style="margin-top:4px">${COLORS.map((c,i)=>`<div class="color-dot ${i===0?'selected':''}" style="background:${c}" onclick="selColor='${c}';document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('selected'));this.classList.add('selected')"></div>`).join('')}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="addHabit()">Add Habit</button>
+      </div>`;
+  } else if(type==='task') {
+    m.innerHTML=`
+      <div class="modal-handle"></div>
+      <div class="modal-title">New Task</div>
+      <div class="input-row"><label for="t-name">Title</label><input type="text" id="t-name" placeholder="What needs to be done?" maxlength="60"></div>
+      <div class="input-row"><label for="t-tag">Category</label>
+        <select id="t-tag"><option value="work">Work</option><option value="personal">Personal</option><option value="health">Health</option><option value="other">Other</option></select>
+      </div>
+      <div class="input-row"><label for="t-priority">Priority</label>
+        <select id="t-priority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="addTask()">Add Task</button>
+      </div>`;
+  } else if(type==='goal') {
+    m.innerHTML=`
+      <div class="modal-handle"></div>
+      <div class="modal-title">New Goal</div>
+      <div class="input-row"><label for="g-name">Title</label><input type="text" id="g-name" placeholder="e.g. Read 12 books" maxlength="50"></div>
+      <div class="input-row"><label for="g-desc">Description / Why it matters</label><textarea id="g-desc" placeholder="Why is this important to you?"></textarea></div>
+      <div class="input-row"><label for="g-cat">Category</label>
+        <select id="g-cat"><option value="financial">Financial</option><option value="career">Career</option><option value="health">Health</option><option value="other">Other</option></select>
+      </div>
+      <div class="input-row"><label for="g-horizon">Horizon</label>
+        <select id="g-horizon"><option value="year">This Year</option><option value="3yr">3-Year Vision</option></select>
+      </div>
+      <div class="input-row"><label for="g-target">Target value (0 if milestones)</label><input type="number" id="g-target" placeholder="0" min="0" value="0"></div>
+      <div class="input-row"><label for="g-unit">Unit (e.g. €, books, km)</label><input type="text" id="g-unit" placeholder="€" maxlength="10"></div>
+      <div class="input-row"><label for="g-time">Time left (e.g. 9mo left)</label><input type="text" id="g-time" placeholder="9mo left" maxlength="20"></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="addGoal()">Add Goal</button>
+      </div>`;
+  }
+  openModalEl();
+}
+
+function openModalEl() { document.getElementById('modal-overlay').classList.add('open'); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+function closeModalIfOutside(e) { if(e.target===document.getElementById('modal-overlay')) closeModal(); }
+
+function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+
+function addHabit() {
+  const name = document.getElementById('h-name').value.trim();
+  if(!name) return;
+  S.habits.push({ id:uid(), name, icon:selIcon, color:selColor, log:{} });
+  save(); closeModal(); renderAll(); showToast('Habit added!','success'); logActivity(1); addXP(5);
+}
+function addTask() {
+  const title = document.getElementById('t-name').value.trim();
+  if(!title) return;
+  S.tasks.push({ id:uid(), title, tag:document.getElementById('t-tag').value, priority:document.getElementById('t-priority').value, done:false, created:todayKey() });
+  save(); closeModal(); renderAll(); showToast('Task added!','success');
+}
+function addGoal() {
+  const title = document.getElementById('g-name').value.trim();
+  if(!title) return;
+  S.goals.push({
+    id:uid(), title, desc:document.getElementById('g-desc').value.trim(),
+    category:document.getElementById('g-cat').value, horizon:document.getElementById('g-horizon').value,
+    target:parseFloat(document.getElementById('g-target').value)||0,
+    unit:document.getElementById('g-unit').value.trim()||'',
+    timeLeft:document.getElementById('g-time').value.trim(), current:0, created:todayKey()
+  });
+  save(); closeModal(); renderAll(); showToast('Goal added! +25 XP','success'); addXP(25); logActivity(2);
+}
+
+// ===== FOCUS TIMER =====
+const FOCUS_MODES = [{label:'Deep Work', min:25},{label:'Short Break', min:5},{label:'Long Break', min:15}];
+let focusModeIdx=0, focusRunning=false, focusSecondsLeft=25*60, focusTotal=25*60, focusInterval=null;
+
+function renderFocusRing() {
+  const ring = document.getElementById('focus-ring');
+  if(!ring) return;
+  const circ = 2*Math.PI*28;
+  const offset = circ * (focusSecondsLeft / focusTotal);
+  ring.style.strokeDashoffset = offset;
+}
+function renderFocusDisplay() {
+  const m=Math.floor(focusSecondsLeft/60), s=focusSecondsLeft%60;
+  const d=document.getElementById('focus-display');
+  const lbl=document.getElementById('focus-mode-label');
+  const sl=document.getElementById('focus-status-label');
+  const sb=document.getElementById('focus-start-btn');
+  if(d) d.textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  if(lbl) lbl.textContent = FOCUS_MODES[focusModeIdx].label;
+  if(sl) sl.textContent = focusRunning?'Active':'Idle';
+  if(sl) sl.style.color = focusRunning?'var(--green)':'var(--text3)';
+  if(sb) { sb.textContent=focusRunning?'Pause':'Start'; sb.style.background=focusRunning?'var(--red)':'var(--green)'; sb.style.color=focusRunning?'white':'#000'; }
+  const mb=document.getElementById('focus-mode-btn');
+  if(mb) mb.textContent = FOCUS_MODES[focusModeIdx].min+' min';
+}
+function toggleFocus() {
+  if(focusRunning) { clearInterval(focusInterval); focusRunning=false; }
+  else {
+    focusRunning=true;
+    focusInterval=setInterval(()=>{
+      focusSecondsLeft--;
+      if(focusSecondsLeft<=0) {
+        clearInterval(focusInterval); focusRunning=false;
+        const added = FOCUS_MODES[focusModeIdx].min;
+        S.focusMin = (S.focusMin||0)+added;
+        addXP(added); logActivity(2); save();
+        showToast(FOCUS_MODES[focusModeIdx].label+' complete! +'+added+' XP','success');
+        renderFocusDisplay(); renderFocusRing(); renderDash();
+      } else { renderFocusDisplay(); renderFocusRing(); }
+    },1000);
+  }
+  renderFocusDisplay();
+}
+function resetFocus() {
+  clearInterval(focusInterval); focusRunning=false;
+  focusSecondsLeft=FOCUS_MODES[focusModeIdx].min*60;
+  focusTotal=focusSecondsLeft;
+  renderFocusDisplay(); renderFocusRing();
+}
+function cycleFocusMode() {
+  focusModeIdx=(focusModeIdx+1)%FOCUS_MODES.length;
+  resetFocus();
+}
+
+// ===== TOAST =====
+function showToast(msg, type='') {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast '+type;
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ===== NAVIGATION =====
+function showScreen(id, btn) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id+'-screen').classList.add('active');
+  btn.classList.add('active');
+  renderAll();
+}
+
+// ===== RENDER ALL =====
+function renderAll() {
+  renderDash(); renderHabits(); renderTasks(); renderGoals();
+  renderMoodHistory(); renderHeatmap(); renderXP();
+}
+
+// ===== PWA INSTALL =====
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredPrompt=e;
+  setTimeout(()=>showToast('Install this app on your home screen!'),3000);
+});
+
+// ===== INIT =====
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+renderAll();
+renderFocusDisplay();
+renderFocusRing();
+onMoodSlide(5);
+bindAuthPanelActions();
+bootstrapAuthSession().then(() => updateAuthButton()).catch(()=>{});
+</script>
+</body>
+</html>
